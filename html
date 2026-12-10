@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vogelkamera</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vogelkamera">
+<style>
+:root{color-scheme:light dark;--bg:#f4f1e8;--fg:#232a20;--card:#fffdf7;--acc:#3f5d3a;--auf:#fff;--rand:#ddd6c4}
+@media (prefers-color-scheme:dark){:root{--bg:#171a14;--fg:#e8e6da;--card:#23271e;--acc:#a9c48b;--auf:#171a14;--rand:#3a4033}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:12px 14px 90px}
+h1,h2,h3,summary{font-family:Georgia,serif}h1{margin:6px 0 0;font-size:28px}h2{font-size:21px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--rand);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border-radius:0;padding:14px 4px}nav button.an{color:var(--acc);font-weight:700;box-shadow:inset 0 3px var(--acc)}
+section:not(.an){position:absolute;left:-9999px;width:100%}
+#sucher{position:relative;background:#000;border-radius:14px;overflow:hidden;touch-action:none;min-height:200px}
+video{width:100%;display:block}canvas#zone{position:absolute;inset:0;width:100%;height:100%}
+button,select,input:not([type]),textarea,.knopf{font:inherit;border:1px solid var(--rand);border-radius:10px;padding:11px 14px;background:var(--card);color:var(--fg)}
+button.haupt,.knopf{background:var(--acc);color:var(--auf);font-weight:600;border-color:var(--acc)}
+.knopf{display:inline-block}button:disabled{opacity:.4}
+.reihe{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}input[type=range]{width:100%}
+details{background:var(--card);border:1px solid var(--rand);border-radius:12px;padding:10px 14px;margin:8px 0}details p{white-space:pre-line}
+#galerie{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#galerie button{aspect-ratio:4/3;padding:0;overflow:hidden}
+#galerie img{width:100%;height:100%;object-fit:cover}#inhalt img,#inhalt video{width:100%;max-height:70vh;object-fit:contain}
+</style>
+</head>
+<body>
+<main>
+<h1>Vogelkamera</h1>
+<section id="s-haus" class="an">
+<p>Handy vor dein Vogelhaus stellen, Rahmen um die Sitzstange ziehen, fertig. Kommt Besuch, wird er fotografiert.</p>
+<div id="sucher"><video playsinline muted autoplay></video><canvas id="zone"></canvas></div>
+<p id="status">Schalte zuerst die Kamera ein.</p>
+<div class="reihe"><button class="haupt" id="kamera">Kamera einschalten</button><button class="haupt" id="los" disabled>Überwachung starten</button><button id="sparen">Abdunkeln</button></div>
+<div class="reihe" id="zoomfeld" hidden></div>
+<div id="dunkel" hidden style="position:fixed;inset:0;background:#000;color:#555;z-index:9;display:none;place-items:center">Läuft weiter. Tippen zum Aufwecken.</div>
+<details><summary>Einstellungen</summary>
+<p><label>Pause nach einer Serie <select id="pause"><option value="1">1 Minute</option><option value="3" selected>3 Minuten</option><option value="5">5 Minuten</option></select></label></p>
+<label>Empfindlichkeit<input type="range" id="empf" min="1" max="10" value="5"></label>
+<p><label><input type="checkbox" id="auto" checked> Fotos auf den Vogel zuschneiden</label><br><label><input type="checkbox" id="film"> Zusätzlich 8 Sekunden Video</label></p>
+</details>
+</section>
+<section id="s-draussen">
+<h2>Unterwegs beobachten</h2>
+<p>Vogel im Park oder Wald gesehen? Foto aufnehmen oder auswählen, oder nur die Art notieren.</p>
+<label class="knopf">Foto hinzufügen<input type="file" id="datei" accept="image/*" hidden></label>
+<div class="reihe"><select id="gesehen"><option value="">Art ohne Foto …</option></select><button id="eintragen">Eintragen</button></div>
+<h2>Aufnahmen (<span id="anzahl">0</span>)</h2>
+<div class="reihe"><button id="sichern">Alle sichern</button></div>
+<div id="galerie"></div>
+</section>
+<section id="s-album">
+<h2>Sammelalbum</h2>
+<p id="neu"></p><p id="statistik"></p>
+<div id="album"></div>
+<details><summary>Abzeichen</summary><p id="abzeichen"></p></details>
+</section>
+<section id="s-tipps">
+<h2>Für deinen Garten</h2>
+<p id="fuerdich" style="white-space:pre-line"></p>
+<details><summary>Futter für mehr Arten</summary><p>Sonnenblumenkerne: Meisen, Finken, Kleiber, Sperlinge.
+Fettfutter und ungesalzene, gehackte Nüsse: Meisen, Spechte.
+Haferflocken, Rosinen, Äpfel am Boden: Amsel, Drosseln, Rotkehlchen.
+Distelsamen: Stieglitz, Zeisig.</p></details>
+<details><summary>Sauber und sicher füttern</summary><p>Futterstelle regelmäßig reinigen. Kein Brot, nichts Gesalzenes. Wasser täglich wechseln. Außer Reichweite von Katzen aufstellen.</p></details>
+<details><summary>Sicherung und Umzug</summary><p>Album und Fotos liegen nur auf diesem Gerät und unter dieser Adresse. Vor einem Umzug hier speichern und an der neuen Stelle laden.</p><div class="reihe"><button id="raus">Sicherung speichern</button><label class="knopf">Sicherung laden<input type="file" id="rein" accept=".json" hidden></label></div></details>
+<p><a href="https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets">Mehr zu den Arten: Vogelporträts beim NABU</a></p>
+<details><summary>Erkennung und Benachrichtigung</summary>
+<p><button id="ki">Vogel-Spezialist laden (ca. 25 MB)</button> <span id="kistand"></span></p>
+<p>Korrigierst du eine Art, merkt sich die App das Foto für ähnliche Fälle.</p>
+<p>Nachricht aufs andere Handy: In der App „ntfy“ einen schwer erratbaren Kanal abonnieren und hier denselben Namen eintragen.</p><input id="kanal" placeholder="Kanalname"></details>
+</section>
+</main>
+<nav><button data-s="haus" class="an">Vogelhaus</button><button data-s="draussen">Beobachten</button><button data-s="album">Album</button><button data-s="tipps">Tipps</button></nav>
+<div id="gross" style="display:none;position:fixed;inset:0;background:#000;z-index:8;flex-direction:column;justify-content:center;padding:12px;overflow:auto">
+<div id="inhalt"></div>
+<div class="reihe"><button class="haupt" id="eins">Sichern</button><button id="weg">Löschen</button><button id="zu">Schließen</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const video=$('video'),zone=$('#zone'),status=t=>$('#status').textContent=t;
+let z={x:.25,y:.3,w:.5,h:.4},start=null,aktiv=false,belegt=false,vorher=null,treffer=0,pauseBis=0,db,sperre,box;
+const fotos=new Map();
+
+function male(){
+  zone.width=zone.clientWidth;zone.height=zone.clientHeight;
+  const c=zone.getContext('2d');c.strokeStyle='#e8a300';c.lineWidth=3;
+  c.strokeRect(z.x*zone.width,z.y*zone.height,z.w*zone.width,z.h*zone.height);
+}
+const punkt=e=>{const r=zone.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
+zone.onpointerdown=e=>{start=punkt(e);zone.setPointerCapture(e.pointerId)};
+zone.onpointermove=e=>{if(!start)return;const p=punkt(e);
+  z={x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w:Math.max(.05,Math.abs(p.x-start.x)),h:Math.max(.05,Math.abs(p.y-start.y))};vorher=null;male()};
+zone.onpointerup=zone.onpointercancel=()=>start=null;
+video.onresize=()=>{vorher=null;male()};
+onresize=male;
+
+let stand={};try{stand=JSON.parse(localStorage.getItem('vk'))||{}}catch(e){}
+if(stand.z)z=stand.z;if(stand.pause)$('#pause').value=stand.pause;if(stand.empf)$('#empf').value=stand.empf;if('auto'in stand)$('#auto').checked=stand.auto;
+const merken=()=>{try{localStorage.setItem('vk',JSON.stringify({z,pause:$('#pause').value,empf:$('#empf').value,auto:$('#auto').checked,zoom:stand.zoom}))}catch(e){}};
+addEventListener('change',merken);zone.addEventListener('pointerup',merken);
+
+let laedt=false;
+async function starteKamera(){
+  if(laedt)return;laedt=true;
+  try{
+    video.srcObject?.getTracks().forEach(t=>t.stop());
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});
+    await video.play();male();vorher=null;
+    const spur=video.srcObject.getVideoTracks()[0];
+    if(spur.getCapabilities?.().focusMode?.includes('continuous'))spur.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+    spur.onended=()=>setTimeout(starteKamera,2000);
+    const k=spur.getCapabilities?.().zoom;
+    if(k){const feld=$('#zoomfeld');feld.textContent='';feld.hidden=false;
+      for(const f of [1,2,3,5].filter(f=>f<=k.max)){
+        const b=document.createElement('button');b.textContent=f+'× Zoom';
+        b.onclick=()=>{stand.zoom=f;vorher=null;spur.applyConstraints({advanced:[{zoom:f}]}).catch(()=>{});
+          for(const x of feld.children)x.className=x===b?'haupt':'';merken()};
+        feld.append(b);if(f===(+stand.zoom||1))b.onclick()}}
+    $('#los').disabled=false;$('#kamera').disabled=true;
+    status('Rahmen um die Sitzstange ziehen, dann Überwachung starten.');
+    navigator.storage?.persist?.();
+  }catch(e){status('Kamera nicht verfügbar. Seite über https öffnen und Kamerazugriff erlauben.');$('#kamera').disabled=false}
+  laedt=false;
+}
+$('#kamera').onclick=starteKamera;
+$('#sparen').onclick=()=>$('#dunkel').style.display='grid';
+$('#dunkel').onclick=()=>$('#dunkel').style.display='none';
+$('#dunkel').hidden=false;
+
+async function wachhalten(){try{sperre=await navigator.wakeLock.request('screen')}catch(e){}}
+document.onvisibilitychange=()=>{
+  if(document.hidden||!video.srcObject)return;
+  const spur=video.srcObject.getVideoTracks()[0];
+  if(spur.readyState!=='live'||spur.muted)starteKamera();else video.play();
+  if(aktiv)wachhalten();
+};
+
+$('#los').onclick=()=>{
+  aktiv=!aktiv;vorher=null;treffer=0;
+  $('#los').textContent=aktiv?'Überwachung stoppen':'Überwachung starten';
+  if(aktiv){pauseBis=Date.now()+10000;wachhalten();status('Läuft. Erstes Foto frühestens in 10 Sekunden.')}
+  else{sperre?.release();status('Gestoppt.')}
+};
+
+const klein=document.createElement('canvas');klein.width=80;klein.height=60;
+const kc=klein.getContext('2d',{willReadFrequently:true});
+function ausschnitt(ctx,w,h){
+  const W=video.videoWidth,H=video.videoHeight;
+  ctx.drawImage(video,z.x*W,z.y*H,z.w*W,z.h*H,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data,g=new Float32Array(w*h);
+  for(let i=0;i<g.length;i++)g[i]=(d[4*i]+2*d[4*i+1]+d[4*i+2])/4;
+  return g;
+}
+setInterval(()=>{
+  if(!aktiv||belegt||!video.videoWidth)return;
+  const g=ausschnitt(kc,80,60);
+  let hell=0;for(const v of g)hell+=v;
+  if(hell/g.length<30){vorher=null;return}
+  if(vorher){
+    let licht=0;for(let i=0;i<g.length;i++)licht+=g[i]-vorher[i];licht/=g.length;
+    let n=0,x0=80,y0=60,x1=0,y1=0;
+    for(let i=0;i<g.length;i++)if(Math.abs(g[i]-vorher[i]-licht)>25){
+      n++;const x=i%80,y=i/80|0;x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1)}
+    if(n)box={x:(x0+x1)/160,y:(y0+y1)/120,w:(x1-x0)/80,h:(y1-y0)/60};
+    treffer=n/g.length>(11-$('#empf').value)*.012?treffer+1:0;
+    if(treffer>=2&&Date.now()>pauseBis)knipsen();
+  }
+  vorher=g;
+},100);
+
+const probe=document.createElement('canvas');probe.width=320;probe.height=240;
+const pc=probe.getContext('2d',{willReadFrequently:true});
+function schaerfe(){
+  const g=ausschnitt(pc,320,240);let s=0;
+  for(let y=1;y<239;y++)for(let x=1;x<319;x++){const i=y*320+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-320]-g[i+320];s+=l*l}
+  return s;
+}
+const bild=document.createElement('canvas'),teil=document.createElement('canvas');
+async function knipsen(){
+  belegt=true;
+  if($('#film').checked)filmen();
+  status('Vogel? Serie läuft …');
+  const serie=[],feld=box;
+  for(let k=0;k<10;k++){
+    const s=schaerfe();
+    bild.width=video.videoWidth;bild.height=video.videoHeight;bild.getContext('2d').drawImage(video,0,0);
+    const ziel=$('#auto').checked&&feld?zuschnitt(bild,feld):bild;
+    const blob=await new Promise(r=>ziel.toBlob(r,'image/jpeg',.92));
+    if(blob)serie.push({s,blob});
+    await new Promise(r=>setTimeout(r,200));
+  }
+  bild.width=bild.height=teil.width=teil.height=0;
+  const beste=serie.sort((a,b)=>b.s-a.s).slice(0,5),start=Date.now(),ids=[];
+  beste.forEach((f,i)=>{const id=start+i;ids.push(id);db?.transaction('f','readwrite').objectStore('f').put(f.blob,id);zeige(id,f.blob)});
+  pauseBis=Date.now()+$('#pause').value*60000;vorher=null;treffer=0;belegt=false;
+  status(beste.length+' Fotos gespeichert. Pause: '+$('#pause').value+' Min.');
+  erkennen(ids,beste.map(f=>f.blob),true);
+  if(fotos.size>=200){$('#los').click();status('200 Aufnahmen erreicht. Bitte aussortieren.')}
+}
+
+// Ausschnitt 4:3 um die Bewegung, mit Rand
+function zuschnitt(bild,b){
+  const W=bild.width,H=bild.height;
+  let w=Math.max(b.w*z.w*W*1.8,b.h*z.h*H*1.8*4/3,Math.min(600,W));
+  w=Math.min(w,W,H*4/3);const h=w*3/4;
+  const x=Math.min(W-w,Math.max(0,(z.x+b.x*z.w)*W-w/2)),y=Math.min(H-h,Math.max(0,(z.y+b.y*z.h)*H-h/2));
+  const c=teil;c.width=w;c.height=h;
+  c.getContext('2d').drawImage(bild,x,y,w,h,0,0,w,h);
+  return c;
+}
+
+function filmen(){
+  if(!window.MediaRecorder)return status('Dieses Gerät kann im Browser kein Video aufnehmen.');
+  try{
+    const rec=new MediaRecorder(video.srcObject,{videoBitsPerSecond:16000000}),teile=[];
+    rec.ondataavailable=e=>teile.push(e.data);
+    rec.onstop=()=>{const b=new Blob(teile,{type:rec.mimeType}),id=Date.now()+1;
+      db?.transaction('f','readwrite').objectStore('f').put(b,id);zeige(id,b)};
+    rec.start();setTimeout(()=>rec.state!=='inactive'&&rec.stop(),8000);
+  }catch(e){status('Videoaufnahme fehlgeschlagen.')}
+}
+const endung=b=>b.type.startsWith('video')?(b.type.includes('mp4')?'mp4':'webm'):'jpg';
+
+let offen;
+function zeige(id,blob){
+  const k=document.createElement('button');
+  if(blob.type.startsWith('video'))k.textContent='▶ Video';
+  else{const i=new Image();i.src=URL.createObjectURL(blob);i.alt='Vogelfoto';k.append(i)}
+  k.onclick=()=>{
+    offen=id;const film=blob.type.startsWith('video'),m=document.createElement(film?'video':'img');
+    m.src=URL.createObjectURL(blob);if(film){m.controls=m.autoplay=m.muted=m.playsInline=true}
+    $('#inhalt').replaceChildren(m);if(!film)artwahl(id);$('#gross').style.display='flex';
+  };
+  fotos.set(id,{blob,img:k});$('#galerie').prepend(k);$('#anzahl').textContent=fotos.size;
+}
+async function sichern(ids){
+  const dateien=ids.map(id=>{const b=fotos.get(id).blob;return new File([b],'vogel-'+id+'.'+endung(b),{type:b.type})});
+  if(!dateien.length)return;
+  if(navigator.canShare?.({files:dateien})){try{await navigator.share({files:dateien})}catch(e){}}
+  else for(const d of dateien){const a=document.createElement('a');a.href=URL.createObjectURL(d);a.download=d.name;a.click()}
+}
+const zu=()=>{$('#inhalt').replaceChildren();$('#gross').style.display='none'};
+$('#zu').onclick=zu;
+$('#eins').onclick=()=>sichern([offen]);
+$('#sichern').onclick=()=>sichern([...fotos.keys()]);
+$('#weg').onclick=()=>{
+  if(!confirm('Diese Aufnahme löschen?'))return;
+  fotos.get(offen).img.remove();fotos.delete(offen);delete meta[offen];speichern();album();db?.transaction('f','readwrite').objectStore('f').delete(offen);
+  $('#anzahl').textContent=fotos.size;zu();
+};
+
+// Arten: Name, wissenschaftlich, Englisch (für die KI), Größe, Merkmale, Lebensraum, Nahrung, Tipp
+const ARTEN=[
+['Kohlmeise','Parus major','great tit','14 cm','schwarzer Kopf, weiße Wangen, gelber Bauch','Wald, Garten','Insekten, Samen','Nistkasten mit 32-mm-Loch.'],
+['Blaumeise','Cyanistes caeruleus','eurasian blue tit','11–12 cm','blaue Kappe, gelber Bauch','Wald, Garten','Insekten, Samen','Nistkasten mit 26–28-mm-Loch.'],
+['Amsel','Turdus merula','common blackbird','24–27 cm','Männchen schwarz mit gelbem Schnabel, Weibchen braun','Garten, Wald','Würmer, Beeren, Obst','Beerensträucher pflanzen, Äpfel bodennah anbieten.'],
+['Rotkehlchen','Erithacus rubecula','european robin','13–14 cm','orangerote Brust','Hecken, Garten','Insekten, Beeren','Laub unter Hecken liegen lassen.'],
+['Haussperling','Passer domesticus','house sparrow','14–16 cm','Männchen mit grauem Scheitel und schwarzem Latz','Siedlungen','Samen, Insekten','Dichte Hecken und eine Sandbadestelle.'],
+['Feldsperling','Passer montanus','eurasian tree sparrow','13–14 cm','braune Kappe, schwarzer Wangenfleck','Dorfrand, Felder','Samen, Insekten','Wildkräuter samen lassen.'],
+['Buchfink','Fringilla coelebs','common chaffinch','14–16 cm','weiße Flügelbinden, Männchen rötliche Brust','Wald, Parks','Samen, Insekten','Futter auch bodennah anbieten.'],
+['Grünfink','Chloris chloris','european greenfinch','14–16 cm','olivgrün, gelbe Flügelkante','Gärten, Gehölze','Samen, Knospen','Futterplatz besonders sauber halten (Krankheitsgefahr).'],
+['Stieglitz','Carduelis carduelis','european goldfinch','12–13 cm','rotes Gesicht, gelbe Flügelbinde','Brachen, Gärten','Distel- und Staudensamen','Samenstände im Winter stehen lassen.'],
+['Kleiber','Sitta europaea','eurasian nuthatch','12–15 cm','blaugrauer Rücken, läuft kopfüber','alte Bäume','Insekten, Nüsse','Alte Bäume erhalten.'],
+['Buntspecht','Dendrocopos major','great spotted woodpecker','23–26 cm','schwarz-weiß mit Rot','Wald, Parks','Insekten, Nüsse','Totholz stehen lassen.'],
+['Elster','Pica pica','eurasian magpie','44–46 cm','schwarz-weiß, langer Schwanz','offene Landschaft, Siedlungen','Allesfresser','Keine Essensreste anbieten.'],
+['Eichelhäher','Garrulus glandarius','eurasian jay','32–35 cm','blau gebänderte Flügelfedern','Wald, Parks','Eicheln, Insekten','Heimische Eichen und Haseln fördern.'],
+['Ringeltaube','Columba palumbus','common wood pigeon','38–43 cm','weißer Halsfleck','Wald, Parks','Samen, Blätter','Eine saubere Wasserschale hilft.']];
+ARTEN.push(...`Tannenmeise|Periparus ater|coal tit|10–11 cm|weißer Nackenfleck|Nadelbäume|Insekten, Samen|Nadelbäume erhalten.
+Haubenmeise|Lophophanes cristatus|crested tit|11 cm|spitze Federhaube|Nadelwald|Insekten, Samen|Kiefern und Totholz erhalten.
+Sumpfmeise|Poecile palustris|marsh tit|11–12 cm|schwarze Kappe, bräunlich|Laubwald, Gärten|Samen, Insekten|Alte Bäume mit Höhlen erhalten.
+Schwanzmeise|Aegithalos caudatus|long-tailed tit|13–15 cm|winzig, sehr langer Schwanz|Hecken|Insekten|Dichte Sträucher pflanzen.
+Zaunkönig|Troglodytes troglodytes|eurasian wren|9–10 cm|klein, braun, Schwanz hochgestellt|Gestrüpp|Insekten, Spinnen|Reisighaufen liegen lassen.
+Heckenbraunelle|Prunella modularis|dunnock|14 cm|graue Brust, brauner Rücken|Hecken|Insekten, kleine Samen|Futter bodennah anbieten.
+Mönchsgrasmücke|Sylvia atricapilla|eurasian blackcap|13–15 cm|schwarze (♂) oder braune (♀) Kappe|Gebüsch|Insekten, Beeren|Holunder pflanzen.
+Zilpzalp|Phylloscopus collybita|common chiffchaff|10–12 cm|klein, olivbraun|Gehölze|Insekten|Nicht spritzen.
+Hausrotschwanz|Phoenicurus ochruros|black redstart|14 cm|rostroter Schwanz|Gebäude|Insekten|Halbhöhlen-Nistkasten.
+Star|Sturnus vulgaris|common starling|19–22 cm|glänzend, hell getupft|Wiesen, Siedlungen|Insekten, Obst|Nistkasten mit 45-mm-Loch.
+Singdrossel|Turdus philomelos|song thrush|20–22 cm|gefleckte Brust|Wald, Gärten|Schnecken, Beeren|Kein Schneckenkorn.
+Wacholderdrossel|Turdus pilaris|fieldfare|22–27 cm|grauer Kopf, brauner Rücken|Wiesen|Würmer, Obst|Fallobst liegen lassen.
+Gimpel|Pyrrhula pyrrhula|eurasian bullfinch|15–17 cm|schwarze Kappe, ♂ rote Brust|Wald, Gärten|Samen, Knospen|Wildstauden stehen lassen.
+Erlenzeisig|Spinus spinus|eurasian siskin|12 cm|gelbgrün, gestreift|Nadelwald; Wintergast|Baumsamen|Erlen und Birken erhalten.
+Bergfink|Fringilla montifringilla|brambling|14–16 cm|orange Brust; Wintergast|Wald, Felder|Bucheckern, Samen|Winterfutter bodennah.
+Kernbeißer|Coccothraustes coccothraustes|hawfinch|17–18 cm|sehr dicker Schnabel|Laubwald|Kerne|Hainbuchen und Kirschen erhalten.
+Türkentaube|Streptopelia decaocto|eurasian collared dove|31–34 cm|beige, schwarzer Nackenring|Siedlungen|Samen|Wasserschale aufstellen.
+Rabenkrähe|Corvus corone|carrion crow|45–50 cm|ganz schwarz|überall|Allesfresser|Keinen Abfall offen lassen.
+Gartenbaumläufer|Certhia brachydactyla|short-toed treecreeper|12–13 cm|klettert spiralig am Stamm|alte Bäume|Insekten|Grobrindige Bäume erhalten.
+Grünspecht|Picus viridis|european green woodpecker|31–36 cm|grün mit rotem Scheitel|Parks, Wiesen|Ameisen|Wiese nicht düngen.`.split('\n').map(z=>z.split('|')));
+const GRUPPEN={'Meisen':/meise/,'Finken':/fink|Stieglitz|Gimpel|zeisig|Kernbeißer/,'Drosseln':/Amsel|drossel/,'Spechte & Kletterer':/specht|Kleiber|baumläufer/,'Rabenvögel':/Elster|häher|krähe/,'Tauben & Sperlinge':/taube|sperling/,'Weitere':/./};
+const gruppe=n=>Object.keys(GRUPPEN).find(g=>GRUPPEN[g].test(n));
+let bekannt=null;try{bekannt=JSON.parse(localStorage.getItem('vg'))}catch(e){}
+function melden(namen){
+  if(bekannt)for(const n of namen.filter(n=>!bekannt.includes(n))){
+    $('#neu').textContent='Neu im Album: '+n;
+    const k=$('#kanal').value.trim();
+    if(k)fetch('https://ntfy.sh/'+encodeURIComponent(k),{method:'POST',body:'Neue Vogelart: '+n}).catch(()=>{});
+  }
+  bekannt=[...new Set([...(bekannt||[]),...namen])];
+  try{localStorage.setItem('vg',JSON.stringify(bekannt))}catch(e){}
+}
+try{$('#kanal').value=localStorage.getItem('vk-ntfy')||''}catch(e){}
+$('#kanal').onchange=()=>{try{localStorage.setItem('vk-ntfy',$('#kanal').value.trim())}catch(e){}};
+ARTEN.forEach(a=>$('#gesehen').add(new Option(a[0])));
+$('#eintragen').onclick=()=>{const art=$('#gesehen').value;if(!art)return;meta[Date.now()]={art,hand:true,ohne:true};speichern();album();status(art+' eingetragen.')};
+
+let meta={};try{meta=JSON.parse(localStorage.getItem('vm'))||{}}catch(e){}
+const speichern=()=>{try{localStorage.setItem('vm',JSON.stringify(meta))}catch(e){}};
+let ki,kette=Promise.resolve();
+// Vogel-Spezialist: Google AIY Birds V1 (Apache 2.0), 964 Arten
+const MODELL='https://huggingface.co/Dominevo/dominevo-models/resolve/ca50e617e30b0ffe1b904e487a788cd6ecdc4b8f/animalClassification/bird-classifier/onnx/bird-classifier';
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+async function holen(url){
+  let c;try{c=await caches.open('vogelmodell');const t=await c.match(url);if(t)return t}catch(e){}
+  const a=await fetch(url);if(!a.ok)throw new Error('Download');
+  try{await c.put(url,a.clone())}catch(e){}
+  return a;
+}
+$('#ki').onclick=async()=>{
+  $('#ki').disabled=true;$('#kistand').textContent='Lade Vogel-Modell …';
+  try{
+    await new Promise((ok,nein)=>{const t=document.createElement('script');t.src=ORT+'ort.min.js';t.onload=ok;t.onerror=nein;document.head.append(t)});
+    ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
+    const namen=(await(await holen(MODELL+'-labels.json')).json()).labels;
+    const netz=await ort.InferenceSession.create(await(await holen(MODELL+'.onnx')).arrayBuffer());
+    ki={namen,netz};
+    $('#kistand').textContent='Erkennung bereit.';
+    try{localStorage.setItem('vk-ki','1')}catch(e){}
+    for(const[id,f]of fotos)if(!meta[id]?.art&&!meta[id]?.hand)erkennen([id],[f.blob]);
+  }catch(e){$('#kistand').textContent='Erkennung konnte nicht geladen werden.';$('#ki').disabled=false}
+};
+const eingabe=document.createElement('canvas');eingabe.width=eingabe.height=224;
+async function bewerten(blob){
+  const bm=await createImageBitmap(blob),k=Math.min(bm.width,bm.height);
+  const c=eingabe.getContext('2d',{willReadFrequently:true});
+  c.drawImage(bm,(bm.width-k)/2,(bm.height-k)/2,k,k,0,0,224,224);bm.close();
+  const d=c.getImageData(0,0,224,224).data,x=new Float32Array(224*224*3);
+  for(let i=0,j=0;i<d.length;i+=4){x[j++]=d[i]/255;x[j++]=d[i+1]/255;x[j++]=d[i+2]/255}
+  const aus=await ki.netz.run({[ki.netz.inputNames[0]]:new ort.Tensor('float32',x,[1,224,224,3])});
+  return aus[ki.netz.outputNames[0]].data;
+}
+// Bewertet alle Fotos einer Serie gemeinsam
+function erkennen(ids,blobs,neu){
+  blobs=blobs.filter(b=>!b.type.startsWith('video'));
+  if(!ki||!blobs.length)return;
+  kette=kette.then(async()=>{
+    const summe=new Float32Array(ki.namen.length);
+    for(const b of blobs){const q=await bewerten(b);for(let i=0;i<q.length;i++)summe[i]+=q[i]/blobs.length}
+    let top=0;for(let i=1;i<summe.length;i++)if(summe[i]>summe[top])top=i;
+    const [p,a]=ARTEN.map(a=>[summe[ki.namen.indexOf(a[1])]||0,a]).sort((x,y)=>y[0]-x[0])[0];
+    const leer=ki.namen[top]==='background';
+    const alt=!leer&&gelernt(summe);
+    const sicher=!!alt||(!leer&&p>=.35&&p>=summe[top]*.99);
+    const m={art:alt||(sicher?a[0]:''),vorschlag:leer?'kein Vogel':p>=.05?a[0]:ki.namen[top],p:Math.round((leer?summe[top]:p>=.05?p:summe[top])*100)};
+    for(const id of ids)if(fotos.has(id)&&!meta[id]?.hand)meta[id]={...m};
+    speichern();album();
+    status(sicher?'Erkannt und einsortiert: '+m.art:leer?'Kein Vogel erkannt.':'Unsicher, vielleicht '+m.vorschlag+'. Foto antippen und Art wählen.');
+    if(neu&&leer&&summe[top]>=.8)pauseBis=Math.min(pauseBis,Date.now()+10000);
+  }).catch(()=>{$('#kistand').textContent='Ein Foto konnte nicht geprüft werden.'});
+}
+function artwahl(id){
+  const m=meta[id],s=document.createElement('select'),t=document.createElement('p');
+  s.add(new Option('Art wählen / unbekannt',''));ARTEN.forEach(a=>s.add(new Option(a[0])));
+  s.value=m?.art||'';
+  t.textContent=!m?'':m.hand?'Von dir bestimmt.':(m.art?'KI: ':'Unsicher, KI vermutet: ')+m.vorschlag+' ('+m.p+' %)';
+  t.style.color=s.style.color='#fff';s.style.background='#222';
+  s.onchange=()=>{lernen(id,s.value);meta[id]={art:s.value,hand:true};speichern();album();t.textContent='Von dir bestimmt.'};
+  $('#inhalt').append(t,s);
+}
+function album(){
+  const da=Object.entries(meta).filter(([id,m])=>m.art&&(m.ohne||fotos.has(+id))).sort((a,b)=>a[0]-b[0]);
+  const letzte={},besuche=[];
+  for(const[id,m]of da){if(!letzte[m.art]||id-letzte[m.art]>300000)besuche.push([+id,m.art]);letzte[m.art]=+id}
+  const zahl=n=>besuche.filter(b=>b[1]===n).length;
+  const gefunden=ARTEN.filter(a=>zahl(a[0]));
+  const stunden={};besuche.forEach(([id])=>{const h=new Date(id).getHours();stunden[h]=(stunden[h]||0)+1});
+  const top=Object.entries(stunden).sort((a,b)=>b[1]-a[1])[0];
+  const woche=besuche.filter(b=>Date.now()-b[0]<6048e5).length;
+  const heute=new Set(besuche.filter(b=>new Date(b[0]).toDateString()===new Date().toDateString()).map(b=>b[1])).size;
+  $('#statistik').textContent=`${gefunden.length} von ${ARTEN.length} Arten · ${besuche.length} Besuche, ${woche} in 7 Tagen`+(top?` · aktivste Zeit ${top[0]} Uhr`:'');
+  const monate=besuche.map(b=>new Date(b[0]).getMonth());
+  const ab=[['Erster Vogel',gefunden.length>=1],['10 Arten',gefunden.length>=10],['20 Arten',gefunden.length>=20],['5 Arten an einem Tag',heute>=5],['50 Besuche',besuche.length>=50],['Wintergast',monate.some(m=>m<2||m===11)],['Frühaufsteher (vor 8 Uhr)',besuche.some(b=>new Date(b[0]).getHours()<8)],...Object.keys(GRUPPEN).slice(0,-1).map(g=>[g+' komplett',ARTEN.filter(a=>gruppe(a[0])===g).every(a=>zahl(a[0]))])];
+  $('#abzeichen').textContent=ab.map(([n,ok])=>(ok?'✓ ':'○ ')+n).join('  ·  ');
+  melden(gefunden.map(a=>a[0]));fuerdich(gefunden,zahl);
+  const karten=ARTEN.map(a=>{
+    const n=zahl(a[0]),d=document.createElement('details');
+    const kopf=document.createElement('summary');kopf.textContent=n?`${a[0]} (${n}×)`:'Noch unentdeckt';d.append(kopf);
+    if(n){
+      const bild=da.filter(([id,m])=>m.art===a[0]&&fotos.has(+id)).sort((x,y)=>(y[1].hand?101:y[1].p)-(x[1].hand?101:x[1].p))[0];
+      const i=bild?new Image():'';if(bild){i.src=URL.createObjectURL(fotos.get(+bild[0]).blob);i.style.width='100%'}
+      const p=document.createElement('p');p.style.whiteSpace='pre-line';
+      const erst=new Date(+da.find(([,m])=>m.art===a[0])[0]).toLocaleDateString('de-DE');
+      p.textContent=`${a[1]} · ${a[3]}\n${a[4]}\nLebensraum: ${a[5]}\nNahrung: ${a[6]}\nSo hilfst du: ${a[7]}\nErstmals: ${erst}`;
+      const notiz=document.createElement('textarea');notiz.placeholder='Deine Notiz';notiz.style.width='100%';
+      try{notiz.value=localStorage.getItem('vn'+a[0])||''}catch(e){}
+      notiz.onchange=()=>{try{localStorage.setItem('vn'+a[0],notiz.value)}catch(e){}};
+      d.append(i,p,notiz);
+    }
+    d.dataset.g=gruppe(a[0]);return d;
+  });
+  $('#album').replaceChildren(...Object.keys(GRUPPEN).flatMap(g=>{
+    const k=karten.filter(d=>d.dataset.g===g),h=document.createElement('h3');
+    h.textContent=`${g} (${ARTEN.filter(a=>gruppe(a[0])===g&&zahl(a[0])).length}/${k.length})`;
+    return[h,...k];
+  }));
+}
+
+album();
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('an',x===b));
+  document.querySelectorAll('section').forEach(x=>x.classList.toggle('an',x.id==='s-'+b.dataset.s));
+  scrollTo(0,0);male();
+});
+$('#datei').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const bm=await createImageBitmap(f),k=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+  c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close();
+  c.toBlob(b=>{c.width=c.height=0;const id=Date.now();db?.transaction('f','readwrite').objectStore('f').put(b,id);zeige(id,b);erkennen([id],[b]);fotos.get(id).img.click()},'image/jpeg',.92);
+};
+// Lernen aus Korrekturen: Fingerabdruck des Modells je korrigiertem Foto merken
+let beispiele=[];try{beispiele=JSON.parse(localStorage.getItem('vt'))||[]}catch(e){}
+function lernen(id,art){
+  const blob=fotos.get(id)?.blob;if(!ki||!art||!blob)return;
+  kette=kette.then(async()=>{
+    const q=await bewerten(blob);
+    const v=Array.from(q,(p,i)=>[i,p]).sort((a,b)=>b[1]-a[1]).slice(0,15);
+    beispiele=[...beispiele.filter(b=>b.id!==id),{id,art,v}].slice(-150);
+    try{localStorage.setItem('vt',JSON.stringify(beispiele))}catch(e){}
+  }).catch(()=>{});
+}
+function gelernt(q){
+  let best=null,wert=.9;const lq=Math.hypot(...q);
+  for(const b of beispiele){const k=b.v.reduce((s,[i,p])=>s+p*q[i],0)/(lq*Math.hypot(...b.v.map(x=>x[1])));if(k>wert){wert=k;best=b.art}}
+  return best;
+}
+function fuerdich(gefunden,zahl){
+  const m=new Date().getMonth();
+  const zeit=m<2||m===11?'Winter: Fettfutter und Sonnenblumenkerne anbieten, Wasser eisfrei halten.':m<5?'Frühling: Jetzt Nistkästen aufhängen und Hecken nicht schneiden.':m<8?'Sommer: Eine flache, saubere Wasserschale hilft am meisten.':'Herbst: Samenstände stehen lassen und Laubhaufen anlegen.';
+  const lieblings=[...gefunden].sort((a,b)=>zahl(b[0])-zahl(a[0]))[0];
+  const fehlt=ARTEN.find(a=>['Rotkehlchen','Stieglitz','Kleiber','Buntspecht','Amsel','Blaumeise'].includes(a[0])&&!zahl(a[0]));
+  $('#fuerdich').textContent=zeit+(lieblings?`\n\nDein häufigster Gast ist die Art ${lieblings[0]}. ${lieblings[7]}`:'')+(fehlt?`\n\nNoch nicht da: ${fehlt[0]}. Mag ${fehlt[6]}.`:'');
+}
+
+const merkschluessel=k=>/^(vm|vg|vt|vk|vk-ntfy)$/.test(k)||k.startsWith('vn');
+$('#raus').onclick=async()=>{
+  const daten={speicher:{},fotos:[]};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(merkschluessel(k))daten.speicher[k]=localStorage.getItem(k)}
+  for(const[id,f]of fotos)daten.fotos.push({id,url:await new Promise(ok=>{const l=new FileReader();l.onload=()=>ok(l.result);l.readAsDataURL(f.blob)})});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(daten)],{type:'application/json'}));a.download='vogelkamera-sicherung.json';a.click();
+};
+$('#rein').onchange=async e=>{
+  try{
+    const daten=JSON.parse(await e.target.files[0].text());
+    for(const f of daten.fotos){const b=await(await fetch(f.url)).blob();
+      await new Promise((ok,nein)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(b,f.id);t.oncomplete=ok;t.onerror=t.onabort=nein})}
+    for(const[k,v]of Object.entries(daten.speicher))if(merkschluessel(k))localStorage.setItem(k,v);
+    location.reload();
+  }catch(x){alert('Sicherung konnte nicht geladen werden.')}
+};
+
+try{
+  const o=indexedDB.open('vogel',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('f');
+  o.onsuccess=()=>{db=o.result;
+    db.transaction('f').objectStore('f').openCursor().onsuccess=e=>{const c=e.target.result;if(c){zeige(c.key,c.value);c.continue()}else{album();try{if(localStorage.getItem('vk-ki'))$('#ki').click()}catch(e){}}}};
+}catch(e){}
+</script>
+</body>
+</html>
